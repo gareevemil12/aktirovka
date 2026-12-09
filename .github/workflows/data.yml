@@ -25,18 +25,17 @@ jobs:
 
       - name: Сохранить, если изменилось
         run: |
-          if [ -s /tmp/data.json ]; then
-            cp /tmp/data.json data.json
-          else
+          if [ ! -s /tmp/data.json ]; then
             echo "пустой ответ — оставляем прошлые данные"
             exit 0
           fi
-          if git diff --quiet -- data.json; then
+          cp /tmp/data.json data.json
+          git add data.json
+          if git diff --cached --quiet -- data.json; then
             echo "без изменений"
             exit 0
           fi
           git config user.name "aktirovka-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data.json
           git commit -m "данные $(date -u +%FT%TZ)"
           git push
