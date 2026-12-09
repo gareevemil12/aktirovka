@@ -1,20 +1,25 @@
 # Актировка — сайт приложения
 
-Страница приложения «Актировка» для Норильска: описание, установка и кнопка скачивания APK.
+Страница приложения «Актировка»: описание, установка и кнопка скачивания APK.
 
-- `index.html` — страница
-- `style.css` — оформление
-- `script.js` — мелкие эффекты
-- `aktirovka.apk` — собранное приложение (версия 1.6)
-- `icon.svg` — иконка вкладки
+## Где живёт
 
-## Обновить APK
+- **https://aktirovka.surge.sh** — основной адрес (surge.sh)
+- https://gareevemil12.github.io/aktirovka/ — копия на GitHub Pages
+- aktirovka.is-a.dev — заявка на рассмотрении (PR 64958)
 
-Пересобрать приложение в `../aktirovka`, потом:
+## Обновить сайт
 
 ```sh
-cp /root/Актировка.apk aktirovka.apk
-git add aktirovka.apk && git commit -m "APK 1.6" && git push
+# surge (основной)
+surge "/storage/emulated/0/Download/проекты/сайт-актировка" aktirovka.surge.sh
+
+# GitHub Pages (копия)
+git add -A && git commit -m "..." && git push
 ```
 
-GitHub Pages собирается из ветки `main`, папка `/`.
+Перед заливкой заменить `aktirovka.apk` и версию в `index.html`.
+
+## Аккаунт surge
+
+Логин и пароль — в `.surge-account.txt` (в git не попадает).
