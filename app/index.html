@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07070C">
+<title>Актировка — веб-версия</title>
+<meta name="description" content="Веб-версия приложения «Актировка»: актировки Норильска, уведомления и установка на экран «Домой».">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Актировка">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header class="top">
+  <a class="back" href="../" aria-label="На сайт">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <div class="ttl">
+    <b>Актировка</b>
+    <span id="when">загрузка…</span>
+  </div>
+  <button class="ico" id="reloadBtn" aria-label="Обновить">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+</header>
+
+<main>
+
+  <section id="status" class="card wait">
+    <div class="statusTitle">Проверяем…</div>
+    <div class="statusSub">читаем официальную страницу</div>
+  </section>
+
+  <section id="districts" class="card hide">
+    <div class="label">Районы</div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section id="weather" class="wx hide">
+    <div><b id="wNow">—</b><i>сейчас</i></div>
+    <div><b id="wWind">—</b><i>ветер</i></div>
+    <div><b id="wTemp">—</b><i>прогноз</i></div>
+  </section>
+
+  <section id="official" class="card hide">
+    <div class="label">Официальный текст</div>
+    <p id="officialText"></p>
+    <button class="link" id="moreBtn">Показать полностью</button>
+  </section>
+
+  <section class="card push hide" id="bellCard">
+    <div class="row">
+      <div class="ico2">🔔</div>
+      <div>
+        <b>Уведомления</b>
+        <p id="bellText">Разрешите уведомления, чтобы не держать страницу открытой.</p>
+      </div>
+    </div>
+    <button class="btn primary" id="bellBtn">Включить уведомления</button>
+  </section>
+
+  <section class="card push hide" id="installCard">
+    <div class="row">
+      <div class="ico2">📲</div>
+      <div>
+        <b>Как приложение</b>
+        <p id="installText">Добавьте на экран «Домой» — откроется без адресной строки.</p>
+      </div>
+    </div>
+    <button class="btn ghost" id="installBtn">Добавить на экран «Домой»</button>
+  </section>
+
+  <section id="history" class="card hide">
+    <div class="label">История</div>
+    <ul id="histList"></ul>
+  </section>
+
+  <p class="note" id="note">
+    Данные: <a href="https://sgnorilsk.ru/pogoda/" target="_blank" rel="noopener">sgnorilsk.ru/pogoda</a>.
+    <!-- обновляются каждые 10 минут -->
+  </p>
+
+  <p class="note">
+    Нужны уведомления и в фоне, даже когда страница закрыта? Так умеет
+    только приложение: <a href="../aktirovka.apk" download>скачать APK</a>.
+  </p>
+
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheetBox">
+    <div class="sheetIcon" id="sheetIcon">🔔</div>
+    <h2 id="sheetTitle">Два шага — и всё</h2>
+    <p id="sheetBody">Включите уведомления и поставьте «Актировку» на экран «Домой».</p>
+    <button class="btn primary" id="sheetOk">Понятно</button>
+    <button class="link" id="sheetSkip">Позже</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+name: data
+
+# Готовит data.json для веб-версии: читает официальную страницу
+# и коммитит результат. Сервера нет — только расписание GitHub.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data
+  cancel-in-progress: true
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Прочитать страницу
+        run: python3 tools/parse.py > /tmp/data.json
+
+      - name: Сохранить, если изменилось
+        run: |
+          if [ -s /tmp/data.json ]; then
+            cp /tmp/data.json data.json
+          else
+            echo "пустой ответ — оставляем прошлые данные"
+            exit 0
+          fi
+          if git diff --quiet -- data.json; then
+            echo "без изменений"
+            exit 0
+          fi
+          git config user.name "aktirovka-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git commit -m "данные $(date -u +%FT%TZ)"
+          git push
