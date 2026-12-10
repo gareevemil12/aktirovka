@@ -21,14 +21,39 @@ let swReady = null;
 
 /* Запрашиваем все источники сразу и берём самый свежий:
    raw обновляется моментально, Pages — с задержкой в минуту-две. */
+/* Запрашиваем все источники сразу и берём самый свежий:
+   raw кэшируется на ~5 минут, Pages — на пару минут,
+   а API GitHub отдаёт файл без кэша. */
+const API = 'https://api.github.com/repos/gareevemil12/aktirovka/contents/data.json';
+
 async function load() {
-  const got = await Promise.all(SOURCES.map((u) => fetchJson(u).catch(() => null)));
+  const got = await Promise.all(
+    SOURCES.map((u) => fetchJson(u).catch(() => null)).concat(fetchApi().catch(() => null))
+  );
   let best = null;
   for (const j of got) {
     if (j && (!best || (j.ts || 0) > (best.ts || 0))) best = j;
   }
   if (best) return best;
   throw new Error('нет связи');
+}
+
+async function fetchApi() {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), 8000);
+  try {
+    const r = await fetch(API + '?ref=main&t=' + Date.now(), {
+      cache: 'no-store',
+      headers: { 'Accept': 'application/vnd.github.raw' },
+      signal: c.signal
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (j && 'sig' in j) return j;
+    throw new Error('пустой ответ');
+  } finally {
+    clearTimeout(t);
+  }
 }
 
 async function fetchJson(url) {
