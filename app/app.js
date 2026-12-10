@@ -23,14 +23,24 @@ async function load() {
   let lastErr;
   for (const url of SOURCES) {
     try {
-      const r = await fetch(url + '?v=' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const j = await r.json();
-      if (j && 'sig' in j) return j;
-      throw new Error('пустой ответ');
+      return await fetchJson(url);
     } catch (e) { lastErr = e; }
   }
   throw lastErr;
+}
+
+async function fetchJson(url) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), 8000);
+  try {
+    const r = await fetch(url + '?v=' + Date.now(), { cache: 'no-store', signal: c.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (j && 'sig' in j) return j;
+    throw new Error('пустой ответ');
+  } finally {
+    clearTimeout(t);
+  }
 }
 
 /* ---------- отрисовка ---------- */
