@@ -1,4 +1,4 @@
-const CACHE = 'aktirovka-v1';
+const CACHE = 'aktirovka-v2';
 const SHELL = [
   './',
   './index.html',
@@ -28,6 +28,22 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.endsWith('data.json')) return;
 
   if (e.request.method !== 'GET') return;
+
+  // код и разметку берём из сети, кэш — только когда связи нет
+  const fresh = /\.(js|css|webmanifest)$/.test(url.pathname) || url.pathname.endsWith('/');
+
+  if (fresh) {
+    e.respondWith(
+      fetch(e.request).then((res) => {
+        if (res.ok && url.origin === location.origin) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+        }
+        return res;
+      }).catch(() => caches.match(e.request).then((hit) => hit || caches.match('./index.html')))
+    );
+    return;
+  }
 
   e.respondWith(
     caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {

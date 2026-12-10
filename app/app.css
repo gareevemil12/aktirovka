@@ -46,6 +46,9 @@ svg{display:block}
 .ttl{flex:1;min-width:0}
 .ttl b{display:block;font-size:16px;letter-spacing:-.3px}
 .ttl span{display:block;color:var(--dim);font-size:11.5px;margin-top:1px}
+.ttl span.old{color:#C98A5E}
+.ico.spin svg{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 
 main{padding:14px var(--pad) 28px;max-width:560px;margin:0 auto}
 

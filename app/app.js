@@ -1,7 +1,9 @@
 'use strict';
 
-/* Данные готовит GitHub Actions каждые 10 минут — сервера нет. */
+/* Данные готовит GitHub Actions каждые 10 минут — сервера нет.
+   Сначала raw (обновляется сразу после коммита), потом Pages, потом копия рядом. */
 const SOURCES = [
+  'https://raw.githubusercontent.com/gareevemil12/aktirovka/main/data.json',
   'https://gareevemil12.github.io/aktirovka/data.json',
   'data.json'
 ];
@@ -38,10 +40,19 @@ function hhmm(ts) {
   return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 
+function age(ts) {
+  const min = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if (min < 1) return 'только что';
+  if (min < 60) return min + ' мин назад';
+  const h = Math.round(min / 60);
+  return h + ' ч назад';
+}
+
 function render(j) {
   const st = $('status');
 
-  $('when').textContent = 'проверено ' + hhmm(j.ts || Date.now());
+  $('when').textContent = 'город проверен ' + hhmm(j.ts || Date.now()) + ' · ' + age(j.ts || Date.now());
+  $('when').classList.toggle('old', (Date.now() - (j.ts || 0)) > 25 * 60000);
 
   if (j.error) {
     st.className = 'card';
@@ -170,10 +181,22 @@ function renderHistory() {
 
 /* ---------- обновление ---------- */
 
+let busy = false;
+
 async function refresh(userAsked) {
+  const btn = $('reloadBtn');
+  if (busy) return null;
+  busy = true;
+
+  if (userAsked) {
+    btn.classList.add('spin');
+    $('when').textContent = 'обновляем…';
+  }
+
   try {
     const j = await load();
     data = j;
+    store.set('akt:last', j);
     render(j);
     pushHistory(j);
 
@@ -189,11 +212,17 @@ async function refresh(userAsked) {
     const prev = store.get('akt:last', null);
     if (prev) {
       render(Object.assign({}, prev, { error: 'нет связи' }));
-    } else if (userAsked) {
+      $('when').textContent = 'нет связи · данные за ' + hhmm(prev.ts);
+    } else {
       $('status').className = 'card';
-      $('status').innerHTML = '<div class="statusTitle">Нет данных</div><div class="statusSub">Проверьте интернет и нажмите обновить.</div>';
+      $('status').innerHTML = '<div class="statusTitle">Нет данных</div>' +
+        '<div class="statusSub">Проверьте интернет и нажмите кнопку обновления ↗</div>';
+      $('when').textContent = 'нет связи';
     }
     return null;
+  } finally {
+    busy = false;
+    btn.classList.remove('spin');
   }
 }
 
@@ -303,10 +332,18 @@ function boot() {
 
   refresh(false).then(firstRun);
 
-  setInterval(() => { if (!document.hidden) refresh(false); }, 10 * 60 * 1000);
+  // пока страница открыта — тянем свежее каждые 5 минут
+  setInterval(() => { if (!document.hidden) refresh(false); }, 5 * 60 * 1000);
+
+  // вернулись на вкладку — сразу проверяем
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refresh(false);
   });
+
+  // обновляем «5 мин назад» без запроса
+  setInterval(() => {
+    if (data && !busy) $('when').textContent = 'город проверен ' + hhmm(data.ts) + ' · ' + age(data.ts);
+  }, 30 * 1000);
 }
 
 document.addEventListener('DOMContentLoaded', boot);
