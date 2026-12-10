@@ -68,6 +68,11 @@ function render(j) {
       '<div class="statusSub">' + (j.date ? 'на ' + j.date : 'по данным города') + ' отмены занятий не объявлено</div>';
   }
 
+  if ((Date.now() - (j.ts || 0)) > 25 * 60000) {
+    st.innerHTML += '<p class="stale">Данные давно не обновлялись — ' +
+      '<a href="https://sgnorilsk.ru/pogoda/" target="_blank" rel="noopener">проверьте на сайте города</a>.</p>';
+  }
+
   const chips = $('chips');
   if (j.rows && j.rows.length) {
     chips.innerHTML = j.rows.map((r) => '<span>' + esc(r[0]) + ' · ' + esc(r[1]) + '</span>').join('');

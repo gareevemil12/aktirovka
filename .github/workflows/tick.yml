@@ -1,0 +1,13 @@
+name: tick
+
+# Проверка: срабатывает ли расписание в этом репозитории.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "tick $(date -u)"
