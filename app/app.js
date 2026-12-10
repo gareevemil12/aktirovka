@@ -197,7 +197,8 @@ function renderHistory() {
 /* ---------- обновление ---------- */
 
 let busy = false;
-let checking = false;
+let gen = 0;              // номер текущей работы: клик по ↻ отменяет фоновое ожидание
+let lastDispatch = Number(store.get('akt:disp', 0)) || 0;
 
 /* Токен умеет только одно: попросить GitHub проверить город прямо сейчас.
    Он ограничен этим репозиторием и разрешением Actions.
@@ -240,30 +241,44 @@ function apply(j) {
   }
 }
 
-/* Попросили GitHub проверить город — ждём, пока в файле появится свежее время. */
-async function followUp(baseTs) {
-  if (checking || !TOKEN) return false;
-  checking = true;
-  try {
+/* Просим GitHub проверить город и ждём, пока в файле появится свежее время.
+   GitHub не любит частые запросы, поэтому не чаще раза в ~1,5 минуты.
+   Возвращает true, если данные обновились. */
+async function followUp(baseTs, my, userAsked) {
+  if (!TOKEN) return false;
+
+  if (Date.now() - lastDispatch > 90000) {
+    lastDispatch = Date.now();
+    store.set('akt:disp', lastDispatch);
     if (!(await triggerCheck())) return false;
-    const start = Date.now();
-    while (Date.now() - start < 90000) {
-      await sleep(10000);
-      const k = await load().catch(() => null);
-      if (k && (k.ts || 0) > baseTs) {
-        apply(k);
-        return true;
-      }
-    }
-    return false;
-  } finally {
-    checking = false;
   }
+
+  const waitMs = userAsked ? 45000 : 40000;
+  const start = Date.now();
+
+  while (Date.now() - start < waitMs) {
+    await sleep(7000);
+    if (my !== gen) return false;          // человек нажал ↻ — его ход
+    if (document.hidden) return false;     // свернули страницу — не тратим батарею
+    const k = await load().catch(() => null);
+    if (k && (k.ts || 0) > baseTs) {
+      apply(k);
+      return true;
+    }
+  }
+  return false;
 }
 
 async function refresh(userAsked) {
   const btn = $('reloadBtn');
-  if (busy) return null;
+
+  // Нажали ↻, пока фоновая проверка ждала GitHub: отменяем её и начинаем сразу.
+  if (busy) {
+    if (!userAsked) return null;
+    gen++;
+  }
+
+  const my = ++gen;
   busy = true;
 
   let base = data ? (data.ts || 0) : 0;
@@ -293,17 +308,23 @@ async function refresh(userAsked) {
       }
     }
 
-    // зашли на страницу или нажали ↻ — просим GitHub проверить город сейчас
-    if (ok && (userAsked || Date.now() - base > 4 * 60 * 1000)) {
+    // данные несвежие (или нажали ↻) — просим GitHub проверить город сейчас
+    if (ok && (userAsked || Date.now() - base > 2.5 * 60 * 1000)) {
       if (userAsked) $('when').textContent = 'проверяем город…';
-      const fresh = await followUp(base);
-      if (!fresh && userAsked) {
-        $('when').textContent = 'город проверен ' + hhmm(base) + ' · ' + age(base);
+      const fresh = await followUp(base, my, userAsked);
+      if (my === gen) {
+        if (fresh) {
+          $('when').textContent = 'город проверен ' + hhmm(data.ts) + ' · ' + age(data.ts);
+        } else if (userAsked) {
+          $('when').textContent = 'город проверен ' + hhmm(base) + ' · ' + age(base);
+        }
       }
     }
   } finally {
-    busy = false;
-    btn.classList.remove('spin');
+    if (my === gen) {
+      busy = false;
+      btn.classList.remove('spin');
+    }
   }
 
   return ok ? data : null;
@@ -415,17 +436,17 @@ function boot() {
 
   refresh(false).then(firstRun);
 
-  // пока страница открыта — тянем свежее каждые 5 минут
-  setInterval(() => { if (!document.hidden) refresh(false); }, 5 * 60 * 1000);
+  // пока страница открыта — сами тянем свежее каждые 2 минуты
+  setInterval(() => { if (!document.hidden) refresh(false); }, 2 * 60 * 1000);
 
   // вернулись на вкладку — сразу проверяем
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refresh(false);
   });
 
-  // обновляем «5 мин назад» без запроса
+  // обновляем «N мин назад» без запроса
   setInterval(() => {
-    if (data && !busy && !checking) $('when').textContent = 'город проверен ' + hhmm(data.ts) + ' · ' + age(data.ts);
+    if (data && !busy) $('when').textContent = 'город проверен ' + hhmm(data.ts) + ' · ' + age(data.ts);
   }, 30 * 1000);
 }
 
