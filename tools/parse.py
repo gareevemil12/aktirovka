@@ -25,7 +25,7 @@ ROWS = re.compile(r"(Центральный район|Оганер|Талнах
 TEMP = re.compile(r"Температура воздуха\s*(-?\d+\s*[\u2026.]{1,3}\s*-?\d+)\s*\u00b0\s*\u0421")
 TEMP_DAY = re.compile(r"температура воздуха\s+дн[\u0435\u0451]м\s*(-?\d+\s*[\u2026.]{1,3}\s*-?\d+)", re.I)
 TEMP_NIGHT = re.compile(r"температура воздуха\s+ночью\s*(-?\d+\s*[\u2026.]{1,3}\s*-?\d+)", re.I)
-WIND = re.compile(r"\u0412\u0435\u0442\u0435\u0440[^.]{0,90}?(\d+\s*[-\u2013]\s*\d+\s*\u043c/\u0441)")
+WIND = re.compile(r"[Вв]етер\s*:?\s*(\d+(?:\s*[-\u2013\u2014]\s*\d+)?\s*м/\s*с)")
 NOWT = re.compile(r'content="\u041d\u043e\u0440\u0438\u043b\u044c\u0441\u043a[^"]{0,90}?(-\d+)\u00b0')
 
 TZ = datetime.timezone(datetime.timedelta(hours=7))  # Норильск
@@ -128,7 +128,7 @@ def parse(page):
 
     wm = WIND.search(full)
     if wm:
-        info["wind"] = wm.group(1)
+        info["wind"] = re.sub(r"\s*м/\s*с", " м/с", re.sub(r"\s+", " ", wm.group(1))).strip()
 
     info["active"] = bool(info["active"] and info["date"] == today())
     info["sig"] = ("akt" if info["active"] else "none") + "|" + info["date"] + "|" + info["text"]
