@@ -1,3 +1,4 @@
 .surge/
 aktirovka.zip
 .surge-account.txt
+app/token.js

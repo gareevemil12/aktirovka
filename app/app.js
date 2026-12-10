@@ -187,6 +187,73 @@ function renderHistory() {
 /* ---------- обновление ---------- */
 
 let busy = false;
+let checking = false;
+
+/* Токен умеет только одно: попросить GitHub проверить город прямо сейчас.
+   Он ограничен этим репозиторием и разрешением Actions.
+   Сам токен лежит в token.js — этот файл не попадает в git. */
+const TOKEN = (typeof window !== 'undefined' && window.AKT_TOKEN) || '';
+const DISPATCH = 'https://api.github.com/repos/gareevemil12/aktirovka/actions/workflows/data.yml/dispatches';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function triggerCheck() {
+  if (!TOKEN) return false;
+  try {
+    const r = await fetch(DISPATCH, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + TOKEN,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ ref: 'main' })
+    });
+    return r.ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+function apply(j) {
+  data = j;
+  store.set('akt:last', j);
+  render(j);
+  pushHistory(j);
+
+  const notified = store.get('akt:notified', '');
+  if (j.active && j.sig !== notified) {
+    store.set('akt:notified', j.sig);
+    const body = [j.classes && (j.classes + ' классы'), j.shift, j.at && ('объявлено в ' + j.at)]
+      .filter(Boolean).join(' · ') || 'Занятия отменены';
+    notify('Актировка', body);
+  }
+}
+
+/* Попросили GitHub проверить город — ждём, пока в файле появится свежее время. */
+async function followUp(baseTs, userAsked) {
+  if (checking || !TOKEN) return;
+  checking = true;
+  try {
+    if (!(await triggerCheck())) return;
+    if (userAsked) $('when').textContent = 'проверяем город…';
+    for (let i = 0; i < 8; i++) {
+      await sleep(11000);
+      const k = await load().catch(() => null);
+      if (k && (k.ts || 0) > baseTs) {
+        apply(k);
+        const btn = $('reloadBtn');
+        btn.classList.remove('spin');
+        return;
+      }
+    }
+    const btn = $('reloadBtn');
+    btn.classList.remove('spin');
+    if (data) $('when').textContent = 'город проверен ' + hhmm(data.ts) + ' · ' + age(data.ts);
+  } finally {
+    checking = false;
+  }
+}
 
 async function refresh(userAsked) {
   const btn = $('reloadBtn');
@@ -198,21 +265,14 @@ async function refresh(userAsked) {
     $('when').textContent = 'обновляем…';
   }
 
+  let base = data ? (data.ts || 0) : 0;
+  let ok = false;
+
   try {
     const j = await load();
-    data = j;
-    store.set('akt:last', j);
-    render(j);
-    pushHistory(j);
-
-    const notified = store.get('akt:notified', '');
-    if (j.active && j.sig !== notified) {
-      store.set('akt:notified', j.sig);
-      const body = [j.classes && (j.classes + ' классы'), j.shift, j.at && ('объявлено в ' + j.at)]
-        .filter(Boolean).join(' · ') || 'Занятия отменены';
-      await notify('Актировка', body);
-    }
-    return j;
+    base = j.ts || 0;
+    apply(j);
+    ok = true;
   } catch (e) {
     const prev = store.get('akt:last', null);
     if (prev) {
@@ -224,11 +284,18 @@ async function refresh(userAsked) {
         '<div class="statusSub">Проверьте интернет и нажмите кнопку обновления ↗</div>';
       $('when').textContent = 'нет связи';
     }
-    return null;
   } finally {
     busy = false;
+    if (!userAsked) btn.classList.remove('spin');
+  }
+
+  // зашли на страницу или нажали ↻ — просим GitHub проверить город сейчас
+  if (ok && (userAsked || Date.now() - base > 4 * 60 * 1000)) {
+    followUp(base, userAsked);
+  } else if (userAsked) {
     btn.classList.remove('spin');
   }
+  return ok ? data : null;
 }
 
 /* ---------- установка на экран «Домой» ---------- */
@@ -347,7 +414,7 @@ function boot() {
 
   // обновляем «5 мин назад» без запроса
   setInterval(() => {
-    if (data && !busy) $('when').textContent = 'город проверен ' + hhmm(data.ts) + ' · ' + age(data.ts);
+    if (data && !busy && !checking) $('when').textContent = 'город проверен ' + hhmm(data.ts) + ' · ' + age(data.ts);
   }, 30 * 1000);
 }
 
