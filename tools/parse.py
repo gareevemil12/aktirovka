@@ -25,7 +25,7 @@ ROWS = re.compile(r"(Центральный район|Оганер|Талнах
 TEMP = re.compile(r"Температура воздуха\s*(-?\d+\s*[\u2026.]{1,3}\s*-?\d+)\s*\u00b0\s*\u0421")
 TEMP_DAY = re.compile(r"температура воздуха\s+дн[\u0435\u0451]м\s*(-?\d+\s*[\u2026.]{1,3}\s*-?\d+)", re.I)
 TEMP_NIGHT = re.compile(r"температура воздуха\s+ночью\s*(-?\d+\s*[\u2026.]{1,3}\s*-?\d+)", re.I)
-WIND = re.compile(r"[Вв]етер\s*:?\s*(\d+(?:\s*[-\u2013\u2014]\s*\d+)?\s*м/\s*с)")
+WIND = re.compile(r"[Вв]етер\s*:?\s*((?:до\s*)?\d+(?:\s*[-\u2013\u2014]\s*\d+)?\s*м/\s*с)")
 NOWT = re.compile(r'content="\u041d\u043e\u0440\u0438\u043b\u044c\u0441\u043a[^"]{0,90}?(-\d+)\u00b0')
 
 TZ = datetime.timezone(datetime.timedelta(hours=7))  # Норильск
