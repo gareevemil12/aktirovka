@@ -1,4 +1,4 @@
-const CACHE = 'aktirovka-v3';
+const CACHE = 'aktirovka-v5';
 const SHELL = [
   './',
   './index.html',

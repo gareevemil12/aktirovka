@@ -241,25 +241,21 @@ function apply(j) {
 }
 
 /* Попросили GitHub проверить город — ждём, пока в файле появится свежее время. */
-async function followUp(baseTs, userAsked) {
-  if (checking || !TOKEN) return;
+async function followUp(baseTs) {
+  if (checking || !TOKEN) return false;
   checking = true;
   try {
-    if (!(await triggerCheck())) return;
-    if (userAsked) $('when').textContent = 'проверяем город…';
-    for (let i = 0; i < 8; i++) {
-      await sleep(11000);
+    if (!(await triggerCheck())) return false;
+    const start = Date.now();
+    while (Date.now() - start < 90000) {
+      await sleep(10000);
       const k = await load().catch(() => null);
       if (k && (k.ts || 0) > baseTs) {
         apply(k);
-        const btn = $('reloadBtn');
-        btn.classList.remove('spin');
-        return;
+        return true;
       }
     }
-    const btn = $('reloadBtn');
-    btn.classList.remove('spin');
-    if (data) $('when').textContent = 'город проверен ' + hhmm(data.ts) + ' · ' + age(data.ts);
+    return false;
   } finally {
     checking = false;
   }
@@ -270,41 +266,46 @@ async function refresh(userAsked) {
   if (busy) return null;
   busy = true;
 
+  let base = data ? (data.ts || 0) : 0;
+  let ok = false;
+
   if (userAsked) {
     btn.classList.add('spin');
     $('when').textContent = 'обновляем…';
   }
 
-  let base = data ? (data.ts || 0) : 0;
-  let ok = false;
-
   try {
-    const j = await load();
-    base = j.ts || 0;
-    apply(j);
-    ok = true;
-  } catch (e) {
-    const prev = store.get('akt:last', null);
-    if (prev) {
-      render(Object.assign({}, prev, { error: 'нет связи' }));
-      $('when').textContent = 'нет связи · данные за ' + hhmm(prev.ts);
-    } else {
-      $('status').className = 'card';
-      $('status').innerHTML = '<div class="statusTitle">Нет данных</div>' +
-        '<div class="statusSub">Проверьте интернет и нажмите кнопку обновления ↗</div>';
-      $('when').textContent = 'нет связи';
+    try {
+      const j = await load();
+      base = j.ts || 0;
+      apply(j);
+      ok = true;
+    } catch (e) {
+      const prev = store.get('akt:last', null);
+      if (prev) {
+        render(Object.assign({}, prev, { error: 'нет связи' }));
+        $('when').textContent = 'нет связи · данные за ' + hhmm(prev.ts);
+      } else {
+        $('status').className = 'card';
+        $('status').innerHTML = '<div class="statusTitle">Нет данных</div>' +
+          '<div class="statusSub">Проверьте интернет и нажмите кнопку обновления ↗</div>';
+        $('when').textContent = 'нет связи';
+      }
+    }
+
+    // зашли на страницу или нажали ↻ — просим GitHub проверить город сейчас
+    if (ok && (userAsked || Date.now() - base > 4 * 60 * 1000)) {
+      if (userAsked) $('when').textContent = 'проверяем город…';
+      const fresh = await followUp(base);
+      if (!fresh && userAsked) {
+        $('when').textContent = 'город проверен ' + hhmm(base) + ' · ' + age(base);
+      }
     }
   } finally {
     busy = false;
-    if (!userAsked) btn.classList.remove('spin');
-  }
-
-  // зашли на страницу или нажали ↻ — просим GitHub проверить город сейчас
-  if (ok && (userAsked || Date.now() - base > 4 * 60 * 1000)) {
-    followUp(base, userAsked);
-  } else if (userAsked) {
     btn.classList.remove('spin');
   }
+
   return ok ? data : null;
 }
 

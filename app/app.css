@@ -33,8 +33,7 @@ svg{display:block}
   position:sticky;top:0;z-index:10;
   display:flex;align-items:center;gap:10px;
   padding:calc(10px + env(safe-area-inset-top)) var(--pad) 10px;
-  background:rgba(7,7,12,.86);
-  backdrop-filter:blur(12px);
+  background:#07070C;
   border-bottom:1px solid rgba(255,255,255,.05);
 }
 .back,.ico{
