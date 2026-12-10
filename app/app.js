@@ -19,14 +19,16 @@ let swReady = null;
 
 /* ---------- данные ---------- */
 
+/* Запрашиваем все источники сразу и берём самый свежий:
+   raw обновляется моментально, Pages — с задержкой в минуту-две. */
 async function load() {
-  let lastErr;
-  for (const url of SOURCES) {
-    try {
-      return await fetchJson(url);
-    } catch (e) { lastErr = e; }
+  const got = await Promise.all(SOURCES.map((u) => fetchJson(u).catch(() => null)));
+  let best = null;
+  for (const j of got) {
+    if (j && (!best || (j.ts || 0) > (best.ts || 0))) best = j;
   }
-  throw lastErr;
+  if (best) return best;
+  throw new Error('нет связи');
 }
 
 async function fetchJson(url) {
