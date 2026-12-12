@@ -22,9 +22,27 @@ SHIFT = re.compile(r"(\d)\s*-\s*(?:ой|й|я|ую)\s+смен")
 CLASSES = re.compile(r"с\s+(\d+)\s+по\s+(\d+)\s+класс")
 ROWS = re.compile(r"(Центральный район|Оганер|Талнах|Кайеркан)\s+"
                   r"(\d+\s*[-\u2013\u2014]\s*\d+)\s*класс")
-TEMP = re.compile(r"Температура воздуха\s*(-?\d+\s*[\u2026.]{1,3}\s*-?\d+)\s*\u00b0\s*\u0421")
-TEMP_DAY = re.compile(r"температура воздуха\s+дн[\u0435\u0451]м\s*(-?\d+\s*[\u2026.]{1,3}\s*-?\d+)", re.I)
-TEMP_NIGHT = re.compile(r"температура воздуха\s+ночью\s*(-?\d+\s*[\u2026.]{1,3}\s*-?\d+)", re.I)
+TEMP_BLOCK = re.compile(r"Температура воздуха([^.]{0,160})", re.I)
+TEMP_RANGE = re.compile(r"(-?\d+\s*[\u2026.]{1,3}\s*-?\d+)")
+TEMP_DAY = re.compile(r"дн[\u0435\u0451]м", re.I)
+TEMP_NIGHT = re.compile(r"ноч[ью]?", re.I)
+
+
+def find_temp(full):
+    """Прогноз из фразы «Температура воздуха ... днем -17…-22°С».
+    Сайт пишет по-разному: «днем», «ночью», «ночь ю», просто диапазон."""
+    m = TEMP_BLOCK.search(full)
+    if not m:
+        return ""
+    block = m.group(1)
+    for label in (TEMP_DAY, TEMP_NIGHT):
+        lm = label.search(block)
+        if lm:
+            r = TEMP_RANGE.search(block, lm.end())
+            if r:
+                return r.group(1)
+    r = TEMP_RANGE.search(block)
+    return r.group(1) if r else ""
 WIND = re.compile(r"[Вв]етер\s*:?\s*((?:до\s*)?\d+(?:\s*[-\u2013\u2014]\s*\d+)?\s*м/\s*с)")
 NOWT = re.compile(r'content="\u041d\u043e\u0440\u0438\u043b\u044c\u0441\u043a[^"]{0,90}?(-\d+)\u00b0')
 
@@ -87,8 +105,9 @@ def parse(page):
     a = AT.search(body)
     if a:
         info["at"] = a.group(1)
-        if not info["date"]:
-            info["date"] = a.group(2)
+        # дата самого объявления важнее даты в шапке страницы:
+        # иначе вчерашняя актировка выглядит сегодняшней
+        info["date"] = a.group(2)
 
     p = body.find("\u0434\u043e\u043f\u0443\u0441\u043a\u0430\u0435\u0442\u0441\u044f \u043d\u0435 \u043f\u043e\u0441\u0435\u0449\u0430\u0442\u044c")
     if p < 0:
@@ -117,12 +136,7 @@ def parse(page):
         info["classes"] = info["rows"][0][1].replace("-", "\u2013")
 
     full = strip(page)
-    temp = ""
-    for rx in (TEMP_DAY, TEMP_NIGHT, TEMP):
-        mm = rx.search(full)
-        if mm:
-            temp = mm.group(1)
-            break
+    temp = find_temp(full)
     if temp:
         info["temp"] = re.sub(r"\s+", "", temp)
 
